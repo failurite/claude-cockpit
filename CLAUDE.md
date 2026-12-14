@@ -141,6 +141,7 @@ node scripts/transcript-smoke.mjs            # incremental transcript scan == fu
 npx electron scripts/tab-discard-smoke.cjs   # browser tab discard + revive → SMOKE_RESULT: PASS
 npx electron scripts/browser-screenshot-smoke.cjs  # off-screen tab screenshot errors fast, no hang → SMOKE_RESULT: PASS
 npx electron scripts/browser-input-smoke.cjs # agent click/type/keys/scroll/wait_for on a React page → SMOKE_RESULT: PASS
+npx electron scripts/browser-mode-smoke.cjs  # embedded/external/off launch flags + hook note → SMOKE_RESULT: PASS
 npx electron scripts/sleep-wake-smoke.cjs    # session sleep/wake guards → SMOKE_RESULT: PASS
 ```
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type {
   AppInfo,
   ArchivedSessionInfo,
+  BrowserMode,
   HookInstallState,
   TerminalSession,
   Workspace
@@ -243,6 +244,10 @@ export default function App(): JSX.Element {
     const s = await window.cockpit.restartSession(id)
     if (s) setActiveId(s.id)
   }, [])
+  const setBrowserMode = useCallback(async (id: string, mode: BrowserMode) => {
+    const s = await window.cockpit.setBrowserMode(id, mode)
+    if (s) setActiveId(s.id)
+  }, [])
 
   // Archive (close & save) / reopen / forget. Each refreshes the archived list.
   const archiveSession = useCallback(async (id: string) => {
@@ -467,6 +472,7 @@ export default function App(): JSX.Element {
             onSelect={selectSession}
             onClose={closeSession}
             onRestart={restartSession}
+            onSetBrowserMode={setBrowserMode}
             onArchive={archiveSession}
             archived={archived}
             onRestoreArchived={restoreArchived}

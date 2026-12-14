@@ -11,7 +11,8 @@ import type {
   SessionStatus,
   TerminalSession
 } from '../shared/types.js'
-import { DEFAULT_SESSION_OPTIONS, isClaudeOutdated } from '../shared/types.js'
+import { DEFAULT_SESSION_OPTIONS, browserModeOf, isClaudeOutdated } from '../shared/types.js'
+import type { BrowserMode } from '../shared/types.js'
 import {
   saveSessions,
   getSavedSessions,
@@ -371,7 +372,7 @@ export class SessionManager extends EventEmitter {
       kind,
       tmuxName
     })
-    const proc = this.spawnPty(id, cwd, launch)
+    const proc = this.spawnPty(id, cwd, launch, options)
 
     const session: TerminalSession = {
       id,
@@ -442,7 +443,7 @@ export class SessionManager extends EventEmitter {
       // The dev session stays plain `claude <flags>` (no browser/cross-session MCP,
       // no --resume — it relies on tmux persistence). Its drift check compares the
       // inner command; the `-e` env args are tmux flags and don't affect it.
-      return devLaunchCommand(o.cwd, claudeFlags(o.options), this.paneEnv(o.tmuxName))
+      return devLaunchCommand(o.cwd, claudeFlags(o.options), this.paneEnv(o.tmuxName, o.options))
     }
     if (o.command !== 'claude') return o.command
     // Build `claude [prompt] <flags> [--resume <id>]`.
@@ -460,7 +461,7 @@ export class SessionManager extends EventEmitter {
     // inner command runs on first create; re-attach ignores it). The `-e` env
     // (via paneEnv) makes each session's hooks report to its OWN pane. No tmux →
     // run the command directly and rely on `--resume` across restarts.
-    return o.tmuxName ? tmuxWrap(o.tmuxName, o.cwd, inner, this.paneEnv(o.tmuxName)) : inner
+    return o.tmuxName ? tmuxWrap(o.tmuxName, o.cwd, inner, this.paneEnv(o.tmuxName, o.options)) : inner
   }
 
   /**
@@ -474,7 +475,7 @@ export class SessionManager extends EventEmitter {
    * Used both for the pty's env AND (crucially) as tmux `-e` args — a tmux session
    * on an existing server otherwise inherits the server's (dev pane's) env.
    */
-  private paneEnv(id: string): Record<string, string> {
+  private paneEnv(id: string, options: SessionOptions): Record<string, string> {
     return {
       CLAUDE_COCKPIT: '1',
       CLAUDE_COCKPIT_PANE_ID: id,
@@ -484,18 +485,28 @@ export class SessionManager extends EventEmitter {
       CLAUDE_COCKPIT_BROWSER_PORT: String(this.browser.port),
       // The cockpit-sessions MCP shim reaches the cross-session RPC endpoint
       // (list/read sibling sessions) via this, scoped to this pane.
-      CLAUDE_COCKPIT_SESSIONS_PORT: String(this.sessions.port)
+      CLAUDE_COCKPIT_SESSIONS_PORT: String(this.sessions.port),
+      // How this session browses, so the SessionStart hook's context matches the
+      // launch flags (embedded tools vs Claude in Chrome vs none).
+      CLAUDE_COCKPIT_BROWSER: this.browserMode(options)
     }
   }
 
-  private spawnPty(id: string, cwd: string, launch: string): IPty {
+  /** The browser a session actually launches with (mirrors claudeFlags). */
+  private browserMode(options: SessionOptions): BrowserMode {
+    const mode = browserModeOf(options)
+    // No embedded MCP config → claudeFlags falls back to --chrome.
+    return mode === 'embedded' && !this.browser.mcpConfig ? 'external' : mode
+  }
+
+  private spawnPty(id: string, cwd: string, launch: string, options: SessionOptions): IPty {
     const { shell, args } = buildShellInvocation(launch)
     return pty.spawn(shell, args, {
       name: 'xterm-256color',
       cols: 80,
       rows: 24,
       cwd,
-      env: { ...process.env, ...this.paneEnv(id) } as Record<string, string>
+      env: { ...process.env, ...this.paneEnv(id, options) } as Record<string, string>
     })
   }
 
@@ -567,7 +578,7 @@ export class SessionManager extends EventEmitter {
       tmuxName: s.tmuxSession
     })
     p.buffer = ''
-    p.proc = this.spawnPty(id, cwd, launch)
+    p.proc = this.spawnPty(id, cwd, launch, options)
     this.wireProc(p, id)
 
     // Re-attach the transcript watch for a resumed conversation (its
@@ -708,7 +719,7 @@ export class SessionManager extends EventEmitter {
       tmuxName: s.tmuxSession
     })
     p.buffer = ''
-    p.proc = this.spawnPty(id, cwd, launch)
+    p.proc = this.spawnPty(id, cwd, launch, s.options)
     this.wireProc(p, id)
     if (resumeId) {
       p.unwatch = watchTranscriptForSession(resumeId, (stats) =>

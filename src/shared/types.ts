@@ -27,6 +27,17 @@ export interface SessionOptions {
   model?: string
 }
 
+/**
+ * How a session browses: Cockpit's `embedded` in-app browser (cockpit-browser
+ * MCP), `external` = the user's real Chrome via Claude in Chrome (`--chrome`), or
+ * `off`. Exposed to the session's hooks as `CLAUDE_COCKPIT_BROWSER`.
+ */
+export type BrowserMode = 'embedded' | 'external' | 'off'
+
+export function browserModeOf(o: SessionOptions): BrowserMode {
+  return !o.chrome ? 'off' : o.externalChrome ? 'external' : 'embedded'
+}
+
 /** Baseline options for a brand-new workspace / session: browser on, embedded. */
 export const DEFAULT_SESSION_OPTIONS: SessionOptions = {
   dangerouslySkipPermissions: true,
@@ -375,6 +386,12 @@ export interface CockpitApi {
    * newly-available model without losing the conversation.
    */
   restartSession(id: string): Promise<TerminalSession | null>
+  /**
+   * Switch a live session's browser (embedded ↔ external Chrome ↔ off). The mode
+   * is a launch flag, so this saves it and restarts the session in place with
+   * `--resume` — the conversation carries over. Null for the dev session.
+   */
+  setBrowserMode(id: string, mode: BrowserMode): Promise<TerminalSession | null>
   /** Close every session (kills all ptys) and kill all cockpit tmux; returns remaining tmux names. */
   closeAllSessions(): Promise<string[]>
   /** Restart every session (fresh `claude` process, conversation resumed). */

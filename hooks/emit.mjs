@@ -9,6 +9,14 @@ const TIMEOUT_MS = 1500
 const done = () => process.exit(0)
 setTimeout(done, TIMEOUT_MS).unref?.()
 
+// How the user changes a session's browser. `/chrome` can't do it: Cockpit owns
+// the launch flags (an embedded session starts with `--no-chrome`).
+const SWITCH_HINT =
+  "If the user wants their real Chrome instead (Claude in Chrome — their own logins, or a " +
+  "site the embedded browser can't handle), `/chrome` and `claude --chrome` won't work here: " +
+  'Cockpit sets the launch flags. Tell them to right-click this session in the Cockpit ' +
+  'sidebar → "Use external Chrome"; it restarts the session with the conversation resumed.'
+
 // On SessionStart in a Cockpit session, inject context so Claude browses via the
 // embedded in-app browser (the cockpit-browser MCP `browser_*` tools) instead of
 // popping an external/system browser. Claude Code consumes a SessionStart hook's
@@ -26,13 +34,26 @@ const BROWSER_NOTE =
   "so it stays visible in the user's Cockpit pane. Never open a URL in an external or system " +
   'browser: do not shell out to `open`, `xdg-open`, or `start`, and do not use a ' +
   'Claude-in-Chrome connector. If no `browser_*` tools are available in this session, browsing ' +
-  "isn't enabled here — ask the user instead of opening an external browser."
+  "isn't enabled here — ask the user instead of opening an external browser. " +
+  SWITCH_HINT
+
+const EXTERNAL_NOTE =
+  'This session runs inside Claude Cockpit with the user\'s real Chrome browser (Claude in ' +
+  "Chrome) enabled — use those browser tools for web browsing. Cockpit's embedded browser " +
+  "isn't enabled in this session; the user can switch back by right-clicking the session in " +
+  'the Cockpit sidebar → "Use embedded browser".'
+
+/** The SessionStart context for this session's browser mode (CLAUDE_COCKPIT_BROWSER). */
+function browserNote() {
+  // Unset = a session launched before the variable existed; those were embedded.
+  return process.env.CLAUDE_COCKPIT_BROWSER === 'external' ? EXTERNAL_NOTE : BROWSER_NOTE
+}
 
 /** Emit the embedded-browser context on SessionStart (Cockpit sessions only), then continue. */
 function emitContext(evt, next) {
   if (evt.hook_event_name === 'SessionStart' && process.env.CLAUDE_COCKPIT === '1') {
     const out = JSON.stringify({
-      hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: BROWSER_NOTE }
+      hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: browserNote() }
     })
     // Wait for the write to flush before we might process.exit().
     process.stdout.write(out, next)

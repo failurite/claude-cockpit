@@ -58,7 +58,7 @@ import {
   killAllCockpitSessions
 } from './tmux.js'
 import { IS_MAC, NPM_BIN, ensureUserPath } from './platform.js'
-import type { HookEvent, Workspace, AppSettings, SessionOptions } from '../shared/types.js'
+import type { HookEvent, Workspace, AppSettings, SessionOptions, BrowserMode } from '../shared/types.js'
 import { COCKPIT_WORKSPACE_ID } from '../shared/types.js'
 
 /** Fixed ingest port so a persistent tmux dev session can reach us after restarts. */
@@ -344,6 +344,9 @@ async function bootstrap(): Promise<void> {
   ipcMain.handle('sessions:create', (_e, opts) => createSession(opts))
   ipcMain.handle('sessions:close', (_e, id: string) => manager.close(id))
   ipcMain.handle('sessions:restart', (_e, id: string) => manager.restart(id))
+  ipcMain.handle('sessions:set-browser-mode', (_e, id: string, mode: BrowserMode) =>
+    manager.restart(id, { chrome: mode !== 'off', externalChrome: mode === 'external' })
+  )
   ipcMain.handle('sessions:close-all', () => {
     manager.closeAll()
     killAllCockpitSessions() // sweep any tmux the dev session left behind

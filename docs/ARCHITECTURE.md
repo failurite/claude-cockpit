@@ -208,6 +208,16 @@ claude (pane)  ──spawns──►  mcp/cockpit-browser.mjs   (stdio MCP serve
   non-external path (including no-browser sessions like the dev pane) gets
   `--no-chrome`. Opting into `options.externalChrome` (LaunchDialog) restores the
   old `--chrome` behavior for that session.
+- **Switching a live session** (sidebar right-click → *Use external Chrome* /
+  *Use embedded browser*): the mode is a launch flag, so `setBrowserMode` →
+  `SessionManager.restart(id, { chrome, externalChrome })` saves the new options
+  and relaunches with `--resume`. `/chrome` inside the session can't override
+  `--no-chrome`. The mode (`browserModeOf`) is exported to the pane as
+  `CLAUDE_COCKPIT_BROWSER` so `hooks/emit.mjs`'s SessionStart context matches it:
+  embedded/off sessions get the embedded-browser note (which tells the agent
+  to point the user at this toggle rather than `/chrome`); external sessions are
+  told to use Claude in Chrome. `scripts/browser-mode-smoke.cjs` covers flags,
+  env and note per mode.
 - **Tools exposed to Claude:** `browser_open_tab / navigate / list_tabs /
   close_tab / click / type / press_key / scroll / wait_for / eval / read_text /
   screenshot`.

@@ -49,6 +49,7 @@ const api: CockpitApi = {
   closeSession: (id) => ipcRenderer.invoke('sessions:close', id),
   reorderSessions: (orderedIds) => ipcRenderer.send('sessions:reorder', orderedIds),
   restartSession: (id) => ipcRenderer.invoke('sessions:restart', id),
+  setBrowserMode: (id, mode) => ipcRenderer.invoke('sessions:set-browser-mode', id, mode),
   closeAllSessions: () => ipcRenderer.invoke('sessions:close-all'),
   restartAllSessions: () => ipcRenderer.invoke('sessions:restart-all'),
   restartOutdatedSessions: (includeDev) => ipcRenderer.invoke('sessions:restart-outdated', includeDev),

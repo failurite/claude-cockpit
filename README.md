@@ -121,7 +121,10 @@ work, and which is done. `claude-cockpit` gives you:
 - **Tab persistence:** open tabs are restored on the next launch (logged in, via
   the persistent profile).
 - **External Chrome opt-in:** tick *"Use external Chrome instead"* in the advanced
-  startup config to use real Chrome / `claude-in-chrome` for that session.
+  startup config to use real Chrome / `claude-in-chrome` for that session — or switch
+  a running session any time: right-click it → *Use external Chrome* / *Use embedded
+  browser*. That restarts it in place with the conversation resumed (`/chrome` inside
+  a Cockpit session can't do it, since Cockpit sets the launch flags).
 
 ### Cross-session awareness
 - Every normal session also launches with a second `--mcp-config

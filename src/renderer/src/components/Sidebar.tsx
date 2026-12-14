@@ -1,15 +1,37 @@
 import { useEffect, useRef, useState } from 'react'
 import type {
   ArchivedSessionInfo,
+  BrowserMode,
   SessionStatus,
   TerminalSession,
   Workspace
 } from '../../../shared/types'
-import { COCKPIT_WORKSPACE_ID, isClaudeOutdated, shortClaudeVersion } from '../../../shared/types'
+import {
+  COCKPIT_WORKSPACE_ID,
+  browserModeOf,
+  isClaudeOutdated,
+  shortClaudeVersion
+} from '../../../shared/types'
 import { SystemStats } from './SystemStats'
 import { WorkspaceGit } from './WorkspaceGit'
 import { WorkspaceIssues } from './WorkspaceIssues'
 import { WorkspaceArchived } from './WorkspaceArchived'
+
+/** Right-click "switch browser" entries; the session's current mode is hidden. */
+const BROWSER_SWITCHES: { mode: BrowserMode; label: string; title: string }[] = [
+  {
+    mode: 'embedded',
+    label: '🌐 Use embedded browser',
+    title: "Browse in Cockpit's in-app browser. Restarts the session, resuming the conversation"
+  },
+  {
+    mode: 'external',
+    label: '🧭 Use external Chrome',
+    title:
+      'Browse with your real Chrome via Claude in Chrome (your own logins). Restarts the ' +
+      'session, resuming the conversation'
+  }
+]
 
 const STATUS_LABEL: Record<SessionStatus, string> = {
   starting: 'starting…',
@@ -28,6 +50,8 @@ interface Props {
   onClose: (id: string) => void
   /** Relaunch a session's claude process in place (resumes the conversation). */
   onRestart: (id: string) => void
+  /** Switch a session's browser (restarts it in place, resuming the conversation). */
+  onSetBrowserMode: (id: string, mode: BrowserMode) => void
   /** Archive a session (close but save to reopen later). */
   onArchive: (id: string) => void
   /** Archived (closed-but-saved) sessions across all workspaces. */
@@ -79,6 +103,7 @@ export function Sidebar({
   onSelect,
   onClose,
   onRestart,
+  onSetBrowserMode,
   onArchive,
   archived,
   onRestoreArchived,
@@ -641,9 +666,9 @@ export function Sidebar({
             className="ctx-menu"
             style={{
               // Clamp to the viewport so a right-click near the bottom/right edge
-              // isn't clipped (menu ~200×210 for the full set).
+              // isn't clipped (menu ~200×270 for the full set).
               left: Math.max(8, Math.min(ctxMenu.x, window.innerWidth - 208)),
-              top: Math.max(8, Math.min(ctxMenu.y, window.innerHeight - 246))
+              top: Math.max(8, Math.min(ctxMenu.y, window.innerHeight - 306))
             }}
           >
             <div className="ctx-menu-title">{ctxMenu.s.name}</div>
@@ -681,6 +706,34 @@ export function Sidebar({
                 ↻ Restart session
               </button>
             )}
+            {ctxMenu.s.kind !== 'dev' &&
+              ctxMenu.s.command === 'claude' &&
+              BROWSER_SWITCHES.filter((b) => b.mode !== browserModeOf(ctxMenu.s.options)).map((b) => (
+                <button
+                  key={b.mode}
+                  onClick={() => {
+                    const s = ctxMenu.s
+                    setCtxMenu(null)
+                    // The browser is a launch flag, so switching restarts claude —
+                    // same interrupt warning as "Restart to update Claude".
+                    const busy = s.status === 'working' || s.status === 'waiting' || s.status === 'starting'
+                    if (
+                      busy &&
+                      !window.confirm(
+                        `“${s.name}” is ${STATUS_LABEL[s.status]} — switching its browser restarts it and ` +
+                          "will interrupt what it's doing (the conversation resumes, but the current turn " +
+                          'is lost). Switch anyway?'
+                      )
+                    ) {
+                      return
+                    }
+                    onSetBrowserMode(s.id, b.mode)
+                  }}
+                  title={b.title}
+                >
+                  {b.label}
+                </button>
+              ))}
             <button
               onClick={() => {
                 startEdit(ctxMenu.s)

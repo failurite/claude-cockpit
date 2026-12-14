@@ -18,7 +18,10 @@ const BROWSER_NOTE =
   'This session runs inside Claude Cockpit, which gives it an embedded, in-app web ' +
   'browser via the `cockpit-browser` MCP tools (all named `browser_*`: browser_open_tab, ' +
   'browser_navigate, browser_read_text, browser_screenshot, browser_click, browser_type, ' +
-  'browser_list_tabs, browser_close_tab). Use these tools for ALL web browsing — opening ' +
+  'browser_press_key, browser_scroll, browser_wait_for, browser_eval, browser_list_tabs, ' +
+  'browser_close_tab). Clicks and typing are real input, so custom dropdowns and app-style ' +
+  'forms work; use browser_wait_for when a page is slow to render rather than assuming it ' +
+  'is stuck. Use these tools for ALL web browsing — opening ' +
   'pages, navigating, reading page content, screenshots, clicking, and filling web forms — ' +
   "so it stays visible in the user's Cockpit pane. Never open a URL in an external or system " +
   'browser: do not shell out to `open`, `xdg-open`, or `start`, and do not use a ' +

@@ -109,9 +109,11 @@ work, and which is done. `claude-cockpit` gives you:
 ### Embedded browser
 - With the browser enabled (the default), a session launches with
   `--mcp-config <cockpit-browser>` instead of `--chrome`. Claude gets tools
-  (`browser_open_tab`, `navigate`, `click`, `type`, `read_text`, `screenshot`,
-  `list_tabs`, `close_tab`) that drive **`WebContentsView` tabs rendered inside the
-  Cockpit window** — no external Chrome.
+  (`browser_open_tab`, `navigate`, `click`, `type`, `press_key`, `scroll`,
+  `wait_for`, `eval`, `read_text`, `screenshot`, `list_tabs`, `close_tab`) that drive
+  **`WebContentsView` tabs rendered inside the Cockpit window** — no external Chrome.
+  Clicks and typing are real input (CDP), so custom dropdowns and React-controlled
+  forms work; click by CSS selector, visible text, or screenshot coordinates.
 - **Persistent login profile:** all embedded tabs share one persistent profile, so
   you sign into a site once and stay logged in across tabs, sessions, and restarts.
   (Cockpit never imports Chrome's saved passwords — embedded Chromium has no Chrome
@@ -281,8 +283,8 @@ or build locally with `npm run update-app`. Please report rough edges.
 - [x] **Issue-driven sessions** — per-issue worktrees + branches, concurrent
       work, Done flow (rebase → merge → push → close issue).
 - [ ] Split-view / grid layout (more than one terminal visible at once).
-- [ ] Real synthetic input for the embedded browser (CDP `Input.dispatch`),
-      background-tab screenshots.
+- [x] Real synthetic input for the embedded browser (CDP `Input.dispatch*`).
+- [ ] Background-tab screenshots (Electron doesn't paint hidden views).
 - [~] **Windows support** (experimental) — platform abstraction for the pane shell,
       cross-platform `update-app`, and a CI matrix that ships mac + Windows from one
       commit. Linux still untested.

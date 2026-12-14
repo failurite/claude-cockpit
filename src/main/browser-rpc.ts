@@ -1,5 +1,14 @@
 import { createServer, Server } from 'http'
-import type { BrowserManager } from './browser.js'
+import type { BrowserManager, BrowserTarget } from './browser.js'
+
+const num = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? v : undefined
+
+/** Pull an element/point target out of RPC params (`textKey` names the text field). */
+function target(p: Record<string, unknown>, textKey = 'text'): BrowserTarget {
+  const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined)
+  return { selector: str(p.selector), text: str(p[textKey]), x: num(p.x), y: num(p.y) }
+}
 
 export interface BrowserRpcServer {
   port: number
@@ -42,11 +51,33 @@ export function startBrowserRpc(
         await mgr.navigate(paneId, tabId, String(p.url ?? ''), true)
         return mgr.listTabs(paneId)
       case 'click':
-        await mgr.click(paneId, tabId, String(p.selector ?? ''))
-        return { ok: true }
+        return { message: await mgr.click(paneId, tabId, target(p)) }
       case 'type':
-        await mgr.type(paneId, tabId, String(p.selector ?? ''), String(p.text ?? ''))
-        return { ok: true }
+        return {
+          message: await mgr.type(paneId, tabId, target(p, 'target_text'), String(p.text ?? ''), {
+            clear: p.clear as boolean | undefined,
+            submit: p.submit as boolean | undefined
+          })
+        }
+      case 'press_key':
+        return {
+          message: await mgr.pressKey(
+            paneId,
+            tabId,
+            String(p.key ?? ''),
+            Array.isArray(p.modifiers) ? p.modifiers.map(String) : []
+          )
+        }
+      case 'scroll':
+        return {
+          message: await mgr.scroll(paneId, tabId, target(p), num(p.dx) ?? 0, num(p.dy) ?? 600)
+        }
+      case 'wait_for': {
+        const timeoutMs = Math.min(num(p.timeoutMs) ?? 15_000, 120_000)
+        return { message: await mgr.waitFor(paneId, tabId, target(p), !!p.gone, timeoutMs) }
+      }
+      case 'eval':
+        return { message: await mgr.evaluate(paneId, tabId, String(p.expression ?? '')) }
       case 'read_text':
         return { text: await mgr.readText(paneId, tabId) }
       case 'screenshot':

@@ -83,20 +83,104 @@ const TOOLS = [
   },
   {
     name: 'browser_click',
-    description: 'Click the first element matching a CSS selector in a tab (defaults to the active tab).',
+    description:
+      'Click in a tab (defaults to the active tab) with a REAL mouse click — works on custom ' +
+      'dropdowns, menus and option cards that ignore scripted clicks. Target ONE of: ' +
+      '`selector` (CSS), `text` (the visible text / aria-label of the element, exact match ' +
+      'preferred — e.g. "Continue", an option in an open dropdown), or `x`+`y` (viewport ' +
+      'coordinates, same space as browser_screenshot\'s image). The element is scrolled into view first.',
     inputSchema: {
       type: 'object',
-      properties: { selector: { type: 'string' }, tabId: { type: 'string' } },
-      required: ['selector']
+      properties: {
+        selector: { type: 'string' },
+        text: { type: 'string', description: 'Visible text of the element to click' },
+        x: { type: 'number' },
+        y: { type: 'number' },
+        tabId: { type: 'string' }
+      }
     }
   },
   {
     name: 'browser_type',
-    description: 'Type text into an input/textarea matching a CSS selector (defaults to the active tab).',
+    description:
+      'Type text as real keyboard input (React/Vue-controlled fields accept it). Target the field ' +
+      'by `selector` or `target_text` (its visible label/placeholder text), or omit both to type ' +
+      'into whatever is focused — e.g. the search box of a dropdown you just clicked open. ' +
+      'Replaces the current value unless `clear` is false; `submit: true` presses Enter after. ' +
+      'On a native <select>, picks the option whose text or value matches `text`.',
     inputSchema: {
       type: 'object',
-      properties: { selector: { type: 'string' }, text: { type: 'string' }, tabId: { type: 'string' } },
-      required: ['selector', 'text']
+      properties: {
+        text: { type: 'string', description: 'Text to type' },
+        selector: { type: 'string' },
+        target_text: { type: 'string', description: 'Visible text identifying the field' },
+        clear: { type: 'boolean', description: 'Replace the existing value (default true)' },
+        submit: { type: 'boolean', description: 'Press Enter after typing' },
+        tabId: { type: 'string' }
+      },
+      required: ['text']
+    }
+  },
+  {
+    name: 'browser_press_key',
+    description:
+      'Press a key in the focused element: Enter, Tab, Escape, Backspace, Delete, ArrowUp/Down/' +
+      'Left/Right, Home, End, PageUp, PageDown, Space, or a single character. Optional ' +
+      '`modifiers`: Shift, Control, Alt, Meta. Use it to drive dropdowns (ArrowDown + Enter), ' +
+      'close dialogs (Escape) or move focus (Tab).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        key: { type: 'string' },
+        modifiers: { type: 'array', items: { type: 'string' } },
+        tabId: { type: 'string' }
+      },
+      required: ['key']
+    }
+  },
+  {
+    name: 'browser_scroll',
+    description:
+      'Scroll the page — or the scrollable area under `selector`/`text` — by `dy` (default 600) ' +
+      'and `dx` CSS px. Negative values scroll up/left.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dy: { type: 'number' },
+        dx: { type: 'number' },
+        selector: { type: 'string' },
+        text: { type: 'string' },
+        tabId: { type: 'string' }
+      }
+    }
+  },
+  {
+    name: 'browser_wait_for',
+    description:
+      'Wait until an element (`selector`) or text (`text`) appears on the page — or disappears, ' +
+      'with `gone: true` (e.g. a loading spinner). With neither, waits for the page to finish ' +
+      'loading. Use this instead of re-reading in a loop: slow single-page apps can take 10–30s ' +
+      'to render a step. Default timeout 15000 ms.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        selector: { type: 'string' },
+        text: { type: 'string' },
+        gone: { type: 'boolean' },
+        timeoutMs: { type: 'number' },
+        tabId: { type: 'string' }
+      }
+    }
+  },
+  {
+    name: 'browser_eval',
+    description:
+      'Run JavaScript in the page and return the result as JSON (promises are awaited). For ' +
+      'inspecting the DOM or state the other tools can\'t reach — prefer click/type for interaction.',
+    inputSchema: {
+      type: 'object',
+      properties: { expression: { type: 'string' }, tabId: { type: 'string' } },
+      required: ['expression']
     }
   },
   {
@@ -106,7 +190,9 @@ const TOOLS = [
   },
   {
     name: 'browser_screenshot',
-    description: 'Capture a PNG screenshot of a tab (defaults to the active tab).',
+    description:
+      'Capture a PNG screenshot of a tab (defaults to the active tab), in CSS px — coordinates ' +
+      'in it can be passed to browser_click {x, y}. Only works while the tab is on screen.',
     inputSchema: { type: 'object', properties: { tabId: { type: 'string' } } }
   }
 ]
@@ -130,11 +216,14 @@ async function callTool(name, args) {
       return text(`Closed ${a.tabId}. Remaining: ${JSON.stringify(tabs)}`)
     }
     case 'browser_click':
-      await rpc('click', { selector: a.selector, tabId: a.tabId })
-      return text(`Clicked ${a.selector}`)
     case 'browser_type':
-      await rpc('type', { selector: a.selector, text: a.text, tabId: a.tabId })
-      return text(`Typed into ${a.selector}`)
+    case 'browser_press_key':
+    case 'browser_scroll':
+    case 'browser_wait_for':
+    case 'browser_eval': {
+      const { message } = await rpc(name.slice('browser_'.length), a)
+      return text(message)
+    }
     case 'browser_read_text': {
       const { text: t } = await rpc('read_text', { tabId: a.tabId })
       return text(t || '(empty)')

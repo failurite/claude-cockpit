@@ -209,12 +209,25 @@ claude (pane)  ──spawns──►  mcp/cockpit-browser.mjs   (stdio MCP serve
   `--no-chrome`. Opting into `options.externalChrome` (LaunchDialog) restores the
   old `--chrome` behavior for that session.
 - **Tools exposed to Claude:** `browser_open_tab / navigate / list_tabs /
-  close_tab / click / type / read_text / screenshot`.
-- **Driving:** v1 uses Electron's high-level APIs (`loadURL`,
-  `executeJavaScript` for click/type/read, `capturePage` for screenshots).
-  `scripts/webview-cdp-smoke.cjs` proves full CDP control
-  (`webContents.debugger`, real `Input.dispatchMouseEvent`) works if/when we
-  upgrade to synthetic input.
+  close_tab / click / type / press_key / scroll / wait_for / eval / read_text /
+  screenshot`.
+- **Driving:** `loadURL` + `executeJavaScript` for navigation/reading, and
+  **real input over CDP** (`webContents.debugger`, attached lazily per tab):
+  `click` locates its target (CSS selector, visible text — deepest exact match
+  preferred — or viewport x/y), scrolls it into view, checks it isn't covered
+  (`elementFromPoint`), then sends `Input.dispatchMouseEvent` move/press/release;
+  `type` focuses (optionally select-all) and sends `Input.insertText`, so
+  React-controlled inputs and custom dropdowns (which open on mousedown and
+  ignore a scripted `el.click()` / `el.value =`) work — the Apple developer
+  portal failed on exactly that. `press_key` → `Input.dispatchKeyEvent`;
+  `scroll` → `mouseWheel`. When real input can't apply — the tab isn't on
+  screen, the element is covered, or CDP is unavailable (DevTools attached) —
+  `click` falls back to dispatching the full pointer/mouse event sequence in the
+  page and says so in its result. `wait_for` polls the page for a
+  selector/text (or its absence, e.g. a spinner) so agents don't misread a slow
+  SPA as "stuck". Screenshots are scaled to CSS px so their coordinates feed
+  straight back into `click {x, y}`. `scripts/browser-input-smoke.cjs` covers
+  all of it against a React page.
 - **Hidden tabs aren't painted:** only the foreground pane's active tab is on
   screen, and Electron neither paints nor resizes a hidden `WebContentsView`
   (a page navigated while hidden gets no rAF and a 0×0 capture; one never shown

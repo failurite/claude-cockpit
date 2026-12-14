@@ -5,6 +5,9 @@ import type { BrowserTab, BrowserBounds } from '../shared/types.js'
 /** Where a freshly-opened tab points when no URL is given. */
 const HOME = 'about:blank'
 
+/** How long a screenshot may take before we call the tab unpaintable. */
+const CAPTURE_TIMEOUT_MS = 5000
+
 /**
  * Shared, persistent profile for every embedded tab across all sessions: logins
  * and cookies survive restarts, so you sign into Google (or any site) ONCE in
@@ -354,11 +357,27 @@ export class BrowserManager extends EventEmitter {
     this.focusHost() // el.focus() pulled OS focus into the page; hand it back
   }
 
-  /** PNG screenshot of a tab as a base64 string. */
+  /**
+   * PNG screenshot of a tab as a base64 string. Only a tab that is on screen
+   * can be captured: Electron neither paints nor resizes a hidden view, so a
+   * capture of one comes back empty — or, if it has never been shown, never
+   * settles at all. Bound it and explain rather than hang the agent's tool call.
+   */
   async screenshot(paneId: string, tabId: string | null): Promise<string> {
     const tab = this.resolveTab(paneId, tabId)
     if (!tab) throw new Error('no such tab')
-    const img = await this.ensureView(paneId, tab).webContents.capturePage()
+    let timer: NodeJS.Timeout | undefined
+    const img = await Promise.race([
+      this.ensureView(paneId, tab).webContents.capturePage(),
+      new Promise<null>((r) => (timer = setTimeout(() => r(null), CAPTURE_TIMEOUT_MS)))
+    ]).finally(() => clearTimeout(timer))
+    if (!img || img.isEmpty()) {
+      throw new Error(
+        "this tab isn't on screen (its session's browser panel is hidden, or another tab " +
+          "is active), so it isn't painted and can't be screenshotted. Use browser_read_text, " +
+          "or ask the user to show this session's browser panel."
+      )
+    }
     return img.toPNG().toString('base64')
   }
 

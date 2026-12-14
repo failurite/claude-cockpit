@@ -215,6 +215,14 @@ claude (pane)  ──spawns──►  mcp/cockpit-browser.mjs   (stdio MCP serve
   `scripts/webview-cdp-smoke.cjs` proves full CDP control
   (`webContents.debugger`, real `Input.dispatchMouseEvent`) works if/when we
   upgrade to synthetic input.
+- **Hidden tabs aren't painted:** only the foreground pane's active tab is on
+  screen, and Electron neither paints nor resizes a hidden `WebContentsView`
+  (a page navigated while hidden gets no rAF and a 0×0 capture; one never shown
+  has no viewport at all). `setBackgroundThrottling(false)` at runtime does not
+  reliably change this once other views/partitions exist, so we don't rely on
+  it. `screenshot` therefore bounds `capturePage()` (which never settles for a
+  never-shown view) and errors with a "tab isn't on screen" message instead of
+  hanging or returning a blank image.
 - **Focus:** a native `WebContentsView` grabs OS keyboard focus on page load /
   element focus, which would interrupt the user typing in a terminal while the
   agent drives the browser in the background. So agent-initiated loads are tagged
